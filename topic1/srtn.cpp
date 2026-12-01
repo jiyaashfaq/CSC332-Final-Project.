@@ -140,6 +140,41 @@ void schedule() {
     startProcess(p);
 }
 
+void runSRTN() {
+    for (int i = 0; i < (int)processes.size(); i++)
+        addEvent(processes[i].arrival, ARRIVAL, i);
+
+    int done = 0;
+    while (done < (int)processes.size() && !events.empty()) {
+        Event e = events[0];
+        events.erase(events.begin());
+
+        // jump the clock to this event and take off the time the running process used
+        if (running != -1)
+            processes[running].remaining -= e.time - clockTime;
+        clockTime = e.time;
+
+        if (e.type == ARRIVAL) {
+            readyQueue.push_back(e.p);
+        } else if (e.type == SWITCH_DONE) {
+            switchingTo = -1;
+            running = e.p;
+            addEvent(clockTime + processes[e.p].remaining, FINISH, e.p);
+        } else if (e.type == FINISH) {
+            processes[e.p].finishTime = clockTime;
+            lastRan = e.p;
+            running = -1;
+            done++;
+        }
+
+        // handle every event at this time before deciding who runs
+        if (!events.empty() && events[0].time == clockTime)
+            continue;
+
+        schedule();
+    }
+}
+
 int main(int argc, char* argv[]) {
     string fileName = "input.txt";
     if (argc > 1)
@@ -148,6 +183,7 @@ int main(int argc, char* argv[]) {
     if (!readInput(fileName))
         return 1;
 
-    cout << "Read " << processes.size() << " processes from " << fileName << endl;
+    runSRTN();
+    cout << "All processes finished at time " << clockTime << endl;
     return 0;
 }
