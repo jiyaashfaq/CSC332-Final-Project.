@@ -80,6 +80,16 @@ void addEvent(int time, int type, int p) {
     events.insert(events.begin() + i, e);
 }
 
+// when a process gets preempted its finish event isn't valid anymore
+void removeFinishEvent(int p) {
+    for (int i = 0; i < (int)events.size(); i++) {
+        if (events[i].type == FINISH && events[i].p == p) {
+            events.erase(events.begin() + i);
+            return;
+        }
+    }
+}
+
 int main(int argc, char* argv[]) {
     string fileName = "input.txt";
     if (argc > 1)
