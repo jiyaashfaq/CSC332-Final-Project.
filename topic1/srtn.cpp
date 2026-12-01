@@ -175,6 +175,33 @@ void runSRTN() {
     }
 }
 
+void printResults() {
+    int n = processes.size();
+    int totalCpu = 0;
+    int totalWait = 0;
+
+    for (int i = 0; i < n; i++) {
+        int turnaround = processes[i].finishTime - processes[i].arrival;
+        totalCpu += processes[i].cpuTime;
+        totalWait += turnaround - processes[i].cpuTime;
+    }
+
+    double avgWait = (double)totalWait / n;
+    double efficiency = 100.0 * totalCpu / (totalCpu + numSwitches * SWITCH_TIME);
+
+    cout << fixed << setprecision(2);
+    cout << "Shortest Remaining Time Next (SRTN) (preemptive):" << endl;
+    cout << "  Total Time: " << clockTime << " time units" << endl;
+    cout << "  Average Waiting Time: " << avgWait << " time units" << endl;
+    cout << "  CPU Efficiency: " << efficiency << "%" << endl;
+
+    for (int i = 0; i < n; i++) {
+        cout << "  Process " << processes[i].pid << ":" << endl;
+        cout << "    Service time = " << processes[i].cpuTime << endl;
+        cout << "    Turnaround time = " << processes[i].finishTime - processes[i].arrival << endl;
+    }
+}
+
 int main(int argc, char* argv[]) {
     string fileName = "input.txt";
     if (argc > 1)
@@ -184,6 +211,6 @@ int main(int argc, char* argv[]) {
         return 1;
 
     runSRTN();
-    cout << "All processes finished at time " << clockTime << endl;
+    printResults();
     return 0;
 }
