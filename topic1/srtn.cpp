@@ -90,6 +90,20 @@ void removeFinishEvent(int p) {
     }
 }
 
+// returns the spot in the ready queue of the process with the least time left
+// if there's a tie the one listed first in the input wins (earlier arrival)
+int shortestReady() {
+    int best = -1;
+    for (int i = 0; i < (int)readyQueue.size(); i++) {
+        int p = readyQueue[i];
+        if (best == -1 || processes[p].remaining < processes[readyQueue[best]].remaining)
+            best = i;
+        else if (processes[p].remaining == processes[readyQueue[best]].remaining && p < readyQueue[best])
+            best = i;
+    }
+    return best;
+}
+
 int main(int argc, char* argv[]) {
     string fileName = "input.txt";
     if (argc > 1)
