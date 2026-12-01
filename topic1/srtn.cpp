@@ -117,6 +117,29 @@ void startProcess(int p) {
     }
 }
 
+// decide what the cpu should do now
+void schedule() {
+    if (switchingTo != -1 || readyQueue.empty())
+        return;   // a switch can't be stopped halfway
+
+    int best = shortestReady();
+    int p = readyQueue[best];
+
+    if (running != -1) {
+        // only preempt if the waiting process needs strictly less time
+        if (processes[p].remaining >= processes[running].remaining)
+            return;
+
+        removeFinishEvent(running);
+        readyQueue.push_back(running);
+        lastRan = running;
+        running = -1;
+    }
+
+    readyQueue.erase(readyQueue.begin() + best);
+    startProcess(p);
+}
+
 int main(int argc, char* argv[]) {
     string fileName = "input.txt";
     if (argc > 1)
