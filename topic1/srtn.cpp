@@ -71,6 +71,15 @@ bool readInput(string fileName) {
     return true;
 }
 
+// put the event in the queue so it stays sorted by time
+void addEvent(int time, int type, int p) {
+    Event e = {time, type, p};
+    int i = 0;
+    while (i < (int)events.size() && events[i].time <= time)
+        i++;
+    events.insert(events.begin() + i, e);
+}
+
 int main(int argc, char* argv[]) {
     string fileName = "input.txt";
     if (argc > 1)
