@@ -104,6 +104,19 @@ int shortestReady() {
     return best;
 }
 
+// give the cpu to process p. if a different process used the cpu
+// last time we need a context switch first
+void startProcess(int p) {
+    if (lastRan != -1 && lastRan != p) {
+        switchingTo = p;
+        numSwitches++;
+        addEvent(clockTime + SWITCH_TIME, SWITCH_DONE, p);
+    } else {
+        running = p;
+        addEvent(clockTime + processes[p].remaining, FINISH, p);
+    }
+}
+
 int main(int argc, char* argv[]) {
     string fileName = "input.txt";
     if (argc > 1)
