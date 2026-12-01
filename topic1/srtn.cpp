@@ -1,0 +1,84 @@
+// CSC 332 Final Project - Topic 1: CPU Scheduling
+// Shortest Remaining Time Next (SRTN) - preemptive
+// Wakeem Widdi
+//
+// Reads the processes from input.txt (or a file given on the command line)
+// and simulates SRTN with an event queue. Switch time is 2.
+
+#include <iostream>
+#include <fstream>
+#include <iomanip>
+#include <string>
+#include <vector>
+using namespace std;
+
+const int SWITCH_TIME = 2;
+
+// event types
+const int ARRIVAL = 0;
+const int SWITCH_DONE = 1;
+const int FINISH = 2;
+
+struct Process {
+    int pid;
+    int arrival;
+    int cpuTime;
+    int remaining;
+    int finishTime;
+};
+
+struct Event {
+    int time;
+    int type;
+    int p;   // index of the process in the processes vector
+};
+
+vector<Process> processes;
+vector<Event> events;     // future events, kept sorted by time
+vector<int> readyQueue;
+
+int clockTime = 0;
+int running = -1;       // process using the cpu, -1 if none
+int switchingTo = -1;   // process we are switching to, -1 if not switching
+int lastRan = -1;       // last process that used the cpu
+int numSwitches = 0;
+
+bool readInput(string fileName) {
+    ifstream file(fileName);
+    if (!file) {
+        cout << "Could not open " << fileName << endl;
+        return false;
+    }
+
+    int n;
+    file >> n;
+    if (!file || n <= 0) {
+        cout << "First line of " << fileName << " should be the number of processes" << endl;
+        return false;
+    }
+
+    for (int i = 0; i < n; i++) {
+        Process p;
+        file >> p.pid >> p.arrival >> p.cpuTime;
+        if (!file) {
+            cout << "Error reading process " << i + 1 << " from " << fileName << endl;
+            return false;
+        }
+        p.remaining = p.cpuTime;
+        p.finishTime = 0;
+        processes.push_back(p);
+    }
+    return true;
+}
+
+int main(int argc, char* argv[]) {
+    string fileName = "input.txt";
+    if (argc > 1)
+        fileName = argv[1];
+
+    if (!readInput(fileName))
+        return 1;
+
+    cout << "Read " << processes.size() << " processes from " << fileName << endl;
+    return 0;
+}
