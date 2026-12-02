@@ -42,23 +42,6 @@ void reset(process jobs[], process input[], int numJobs) {
     }
 }
 
-void sortJobs(process jobs[], int numJobs, bool byArrival) {
-    for (int i = 0; i < numJobs - 1; i++) {
-        for (int j = 0; j < numJobs - 1 - i; j++) {
-            bool swap;
-            if (byArrival)
-                swap = jobs[j].arrival > jobs[j + 1].arrival;
-            else
-                swap = jobs[j].pid > jobs[j + 1].pid;
-            if (swap) {
-                process temp = jobs[j];
-                jobs[j] = jobs[j + 1];
-                jobs[j + 1] = temp;
-            }
-        }
-    }
-}
-
 void printResults(process jobs[], int numJobs, int quantum, int totalSwitchT) {
     int totalTime = 0;
     int busyTime = 0;
@@ -86,7 +69,6 @@ void printResults(process jobs[], int numJobs, int quantum, int totalSwitchT) {
 
 void roundRobin(process input[], process jobs[], int numJobs, int quantum, int& totalSwitchT) {
     reset(jobs, input, numJobs);
-    sortJobs(jobs, numJobs, true);
     totalSwitchT = 0;
 
     priority_queue<event, vector<event>, laterEvent> eventQ;
@@ -150,7 +132,6 @@ void roundRobin(process input[], process jobs[], int numJobs, int quantum, int& 
             runJob(j, startT);
         }
     }
-    sortJobs(jobs, numJobs, false);
 }
 
 int main() {
