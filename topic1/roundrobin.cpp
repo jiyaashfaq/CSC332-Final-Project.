@@ -1,37 +1,45 @@
 #include <fstream>
 #include <iostream>
 #include <iomanip>
+#include <queue>
+#include <vector>
 using namespace std;
 
 const int switchTime = 2;
+
+enum state { NEW, READY, RUNNING, TERMINATED };
+enum EventType { ARRIVAL, TIMER_INTERRUPT, COMPLETION };
 
 struct process {
     int pid;
     int arrival;
     int burstT;
     int remainT;
-    int startT;
     int completeT;
-    int tat;
-    bool isComplete;
+    state state;
+};
+
+struct event {
+    int time;
+    EventType type;
+    int job;
+    int seq;
+};
+
+struct laterEvent {
+    bool operator()(const event& a, const event& b) const {
+        if (a.time != b.time) return a.time > b.time;
+        if (a.type != b.type) return a.type > b.type;
+        return a.seq > b.seq;
+    }
 };
 
 void reset(process jobs[], process input[], int numJobs) {
     for (int i = 0; i < numJobs; i++) {
         jobs[i] = input[i];
         jobs[i].remainT = jobs[i].burstT;
-        jobs[i].startT = -1;
-        jobs[i].completeT = 0;
-        jobs[i].tat = 0;
-        jobs[i].isComplete = false;
+        jobs[i].state = NEW;
     }
-}
-
-void finish(process& job, int systemT) {
-    job.remainT = 0;
-    job.completeT = systemT;
-    job.tat = job.completeT - job.arrival;
-    job.isComplete = true;
 }
 
 void sortJobs(process jobs[], int numJobs, bool byArrival) {
@@ -59,7 +67,8 @@ void printResults(process jobs[], int numJobs, int quantum, int totalSwitchT) {
         if (jobs[i].completeT > totalTime)
             totalTime = jobs[i].completeT;
         busyTime += jobs[i].burstT;
-        totalWait += jobs[i].tat - jobs[i].burstT;
+        int tat = jobs[i].completeT - jobs[i].arrival;
+        totalWait += tat - jobs[i].burstT;
     }
 
     cout << "Round Robin (RR) - Quantum = " << quantum << ":\n";
@@ -70,47 +79,76 @@ void printResults(process jobs[], int numJobs, int quantum, int totalSwitchT) {
     for (int i = 0; i < numJobs; i++) {
         cout << "  Process " << jobs[i].pid << ":\n";
         cout << "    Service time = " << jobs[i].burstT << "\n";
-        cout << "    Turnaround time = " << jobs[i].tat << "\n";
+        cout << "    Turnaround time = " << jobs[i].completeT - jobs[i].arrival << "\n";
     }
     cout << "\n";
 }
 
 void roundRobin(process input[], process jobs[], int numJobs, int quantum, int& totalSwitchT) {
     reset(jobs, input, numJobs);
-    int systemT = 0;
-    int completed = 0;
-    int lastPid = -1;
+    sortJobs(jobs, numJobs, true);
     totalSwitchT = 0;
 
-    sortJobs(jobs, numJobs, true);
+    priority_queue<event, vector<event>, laterEvent> eventQ;
+    queue<int> readyQ;
+    int systemT = 0;
+    int seq = 0;
+    int running = -1;
+    int lastJob = -1;
 
-    while (completed < numJobs) {
-        bool ranAJob = false;
+    auto runJob = [&](int j, int startT) {
+        jobs[j].state = RUNNING;
+        running = j;
+        lastJob = j;
+        if (jobs[j].remainT > quantum)
+            eventQ.push({ startT + quantum, TIMER_INTERRUPT, j, seq++ });
+        else
+            eventQ.push({ startT + jobs[j].remainT, COMPLETION, j, seq++ });
+    };
 
-        for (int i = 0; i < numJobs; i++) {
-            if (jobs[i].arrival <= systemT && !jobs[i].isComplete) {
-                ranAJob = true;
-                if (lastPid != -1 && lastPid != jobs[i].pid) {
-                    systemT += switchTime;
-                    totalSwitchT += switchTime;
-                }
-                lastPid = jobs[i].pid;
+    for (int i = 0; i < numJobs; i++)
+        eventQ.push({ jobs[i].arrival, ARRIVAL, i, seq++ });
 
-                if (jobs[i].startT == -1)
-                    jobs[i].startT = systemT;
+    runJob(0, jobs[0].arrival);
 
-                if (quantum >= jobs[i].remainT) {
-                    systemT += jobs[i].remainT;
-                    finish(jobs[i], systemT);
-                    completed++;
-                } else {
-                    systemT += quantum;
-                    jobs[i].remainT -= quantum;
-                }
+    while (!eventQ.empty()) {
+        event e = eventQ.top();
+        eventQ.pop();
+        systemT = e.time;
+        process& p = jobs[e.job];
+
+        switch (e.type) {
+        case ARRIVAL:
+            if (p.state == NEW) {
+                p.state = READY;
+                readyQ.push(e.job);
             }
+            break;
+        case TIMER_INTERRUPT:
+            p.remainT -= quantum;
+            p.state = READY;
+            readyQ.push(e.job);
+            running = -1;
+            break;
+        case COMPLETION:
+            p.state = TERMINATED;
+            p.completeT = systemT;
+            running = -1;
+            break;
         }
-        if (!ranAJob)
-            systemT++;
+
+        bool moreEventsNow = !eventQ.empty() && eventQ.top().time == systemT;
+        if (!moreEventsNow && running == -1 && !readyQ.empty()) {
+            int j = readyQ.front();
+            readyQ.pop();
+
+            int startT = systemT;
+            if (lastJob != j) {
+                startT += switchTime;
+                totalSwitchT += switchTime;
+            }
+            runJob(j, startT);
+        }
     }
     sortJobs(jobs, numJobs, false);
 }
@@ -144,7 +182,7 @@ int main() {
 
     int quantums[3] = { 10, 50, 100 };
     for (int i = 0; i < 3; i++) {
-        int totalSwitchT = 0;
+        int totalSwitchT;
         roundRobin(input, jobs, numJobs, quantums[i], totalSwitchT);
         printResults(jobs, numJobs, quantums[i], totalSwitchT);
     }
